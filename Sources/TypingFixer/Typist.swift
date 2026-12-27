@@ -50,13 +50,15 @@ final class Typist {
             let isSpace = event.getIntegerValueField(.keyboardEventKeycode) == 49
             guard let fix = tracker.delimiter(isSpace: isSpace, valid: Layout.isWord,
                                                     learn: { NSSpellChecker.shared.learnWord($0) }) else { return pass }
+            // Switch first: since macOS 27 the Hebrew source types the key code, not our text,
+            // so each character goes out on its own key in the layout we're switching to.
+            select(fix.to)
             for _ in 0..<fix.erase { post(51) }
-            for ch in fix.text { post(0, String(ch)) }
+            for ch in fix.text { post(Layout.keyCode(ch, to: fix.to), String(ch)) }
             // Swallow the delimiter and re-post it, so it lands after the fixed word.
             let delimiter = event.copy()!
             delimiter.setIntegerValueField(.eventSourceUserData, value: Self.marker)
             delimiter.post(tap: .cgSessionEventTap)
-            select(fix.to)
             if sound { NSSound(named: "Blow")?.play() } // built-in /System/Library/Sounds
             return nil
         default:
