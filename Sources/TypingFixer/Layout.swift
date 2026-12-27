@@ -11,6 +11,20 @@ enum Layout {
     ]
     static let heToEn = Dictionary(uniqueKeysWithValues: enToHe.map { ($1, $0) })
 
+    // US QWERTY key -> virtual key code (kVK_ANSI_*).
+    static let keyCodes: [Character: CGKeyCode] = [
+        "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7, "c": 8, "v": 9, "b": 11,
+        "q": 12, "w": 13, "e": 14, "r": 15, "y": 16, "t": 17, "o": 31, "u": 32, "i": 34, "p": 35,
+        "l": 37, "j": 38, "'": 39, "k": 40, ";": 41, ",": 43, "/": 44, "n": 45, "m": 46, ".": 47, " ": 49,
+    ]
+
+    /// The physical key that types `ch` in the `to` layout (`ת` -> `,` key), so the posted
+    /// event is right even when the input source re-translates key codes and drops our text.
+    /// `to` matters for punctuation: `/` is the `q` key in Hebrew.
+    static func keyCode(_ ch: Character, to: Script) -> CGKeyCode {
+        keyCodes[to == .hebrew ? heToEn[ch] ?? ch : ch] ?? 0
+    }
+
     static func convert(_ s: String, _ map: [Character: Character]) -> String? {
         var out = ""
         for c in s {
@@ -145,6 +159,12 @@ func selftest() {
     precondition(Layout.retro("want", to: .hebrew, valid: valid) == nil)  // no Hebrew reading
     precondition(Layout.retro("אני", to: .hebrew, valid: valid) == nil)   // already Hebrew
 
+    // Every character we can type goes out on its own physical key, never the `a` fallback
+    for (en, he) in Layout.enToHe {
+        precondition(Layout.keyCodes[en] != nil && Layout.keyCode(he, to: .hebrew) == Layout.keyCode(en, to: .latin))
+    }
+    precondition(Layout.keyCode("ת", to: .hebrew) == 43 && Layout.keyCode("/", to: .hebrew) == 12
+                 && Layout.keyCode("/", to: .latin) == 44 && Layout.keyCode(" ", to: .hebrew) == 49)
     // Keystroke replays through the tracker
     let dict: [String: Set<String>] = ["en": ["checking", "tbh"], "he": ["אני", "אוהב", "מע"]]
     let ok = { (w: String, lang: String) in dict[lang]!.contains(w) }

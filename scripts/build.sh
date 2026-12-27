@@ -5,16 +5,19 @@ set -euo pipefail
 VERSION="${1:-0.0.0-dev}"
 cd "$(dirname "$0")/.."
 
+rm -rf build
+mkdir -p build
 for arch in arm64 x86_64; do
   swift build -c release --triple "$arch-apple-macosx13.0"
+  # Newer toolchains share one output dir across arches: copy each binary out before the next build.
+  cp "$(swift build -c release --triple "$arch-apple-macosx13.0" --show-bin-path)/TypingFixer" "build/TypingFixer-$arch"
 done
 
-rm -rf build
 APP=build/TypingFixer.app
 BIN=$APP/Contents/MacOS/TypingFixer
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/"
-lipo -create -output "$BIN" .build/{arm64,x86_64}-apple-macosx/release/TypingFixer
+lipo -create -output "$BIN" build/TypingFixer-{arm64,x86_64} && rm build/TypingFixer-{arm64,x86_64}
 sed "s/__VERSION__/$VERSION/" Resources/Info.plist > "$APP/Contents/Info.plist"
 
 "$BIN" --selftest
